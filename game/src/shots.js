@@ -43,7 +43,7 @@ function collectKeyAt(world, index) {
 export function stageShot(world, name) {
   if (name === 'title') {
     startLevel(world, 2);
-    walkFraction(world, world.garden.keys[0], 0.45);
+    walkFraction(world, world.garden.keys[0], 0.72);
     world.garden.time = 54;
     world.screen = 'title';
     return;
@@ -74,7 +74,7 @@ export function stageShot(world, name) {
     collectKeyAt(world, 0);
     collectKeyAt(world, 1);
     const g = world.garden;
-    walkRoute(world, g.keys[2], 9);
+    walkRoute(world, g.keys[2], 6);
     g.time = 191;
     g.deadEnds = 6;
     g.caught = 2;
@@ -83,19 +83,20 @@ export function stageShot(world, name) {
     say(world, 'One brass key left. The wisps have your scent — sprint (Shift) or break away.', 30);
     return;
   }
-  // Default 'play': the cover. Garden 3 mid-run — the first brass key glinting
-  // ahead, the gold hint thread lit toward it, chalk on a dead end, the map
-  // half filled and both wisps somewhere in the hedge.
+  // Default 'play': the cover. Garden 3 deep in the run — first brass key
+  // already in hand, the second glinting ahead with the gold hint thread lit
+  // toward it, chalk on a dead end, the map well filled, both wisps hunting.
   startLevel(world, 2);
+  collectKeyAt(world, 0);
   const g = world.garden;
-  walkFraction(world, g.keys[0], 0.62);
-  g.time = 38;
+  walkFraction(world, g.keys[1], 0.55);
+  g.time = 71;
   g.deadEnds = 2;
   g.keeper.stamina = 72;
   chalkSomeDeadEnds(world);
   useHint(world);
-  g.time = 43; // the hint's +5s, already counted in the shot's clock
-  say(world, 'A brass key glints ahead — follow the gold thread, or trust your chalk.', 30);
+  g.time = 76; // the hint's +5s, already counted in the shot's clock
+  say(world, 'One key in hand — the second glints ahead. Follow the gold thread!', 30);
 }
 
 function chalkSomeDeadEnds(world) {

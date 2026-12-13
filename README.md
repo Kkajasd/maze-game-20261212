@@ -8,12 +8,16 @@ A complete, original maze game built for the
 [make.fun bounty "Make the best maze game"](https://make.fun/c/best-maze-game-20261212-1200)
 ($100, 50 paid places, free entry).
 
-Five night gardens of hedge maze, each grown fresh from a seed. You are the
+Five moonlit night gardens of hedge maze, each grown fresh from a seed —
+the whole maze readable in blue moonlight, explored paths glowing warm
+parchment, a moonbeam marking the Moon Gate, and fireflies over the dark.
+You are the
 lantern-keeper: brass keys hide in the far dead ends, the gold **Moon Gate**
 stays padlocked until you hold them all, and **gloom wisps** hunt the
 corridors by scent. Your lantern fills in the **map** as you explore, every
 run is **timed and counted** (time, moves, dead ends, catches), and wrong
-turns cost real seconds — thorn beds snag your cloak, a wisp snuffs your
+turns cost real seconds — thorn beds snag your cloak, a labelled gloom wisp
+snuffs your
 lantern for +8 seconds, and even a hint adds 5 seconds to the clock.
 
 ## How to play

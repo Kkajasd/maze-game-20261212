@@ -138,23 +138,45 @@ function drawMaze(ctx, world) {
     for (let x = 0; x < g.maze.cols; x++) {
       const seen = g.explored.has(keyOf(x, y));
       const checker = (x + y) % 2 === 0;
-      ctx.fillStyle = seen ? (checker ? P.pathLit : P.pathMid) : (checker ? '#2a3852' : P.pathFar);
+      // Unexplored ground stays readable moonlit blue (never a flat black
+      // void): the maze silhouette, fireflies and pale stones show through,
+      // while explored paths glow warm parchment by contrast.
+      ctx.fillStyle = seen ? (checker ? '#f0dfae' : '#dcc691') : (checker ? '#3a4f78' : '#31466c');
       ctx.fillRect(geo.x + x * cell, geo.y + y * cell, cell + 0.5, cell + 0.5);
-      if (seen && cellHash(x, y, 5) > 0.72) {
-        ctx.fillStyle = 'rgba(120,96,52,0.35)';
+      const px = geo.x + (x + 0.22 + cellHash(x, y, 6) * 0.56) * cell;
+      const py = geo.y + (y + 0.22 + cellHash(x, y, 7) * 0.56) * cell;
+      if (seen && cellHash(x, y, 5) > 0.8) {
+        // Pebbles and tiny garden flowers on the lit paths.
+        ctx.fillStyle = cellHash(x, y, 8) > 0.72 ? '#e88ca0' : 'rgba(120,96,52,0.32)';
         ctx.beginPath();
-        ctx.arc(geo.x + (x + 0.25 + cellHash(x, y, 6) * 0.5) * cell,
-          geo.y + (y + 0.25 + cellHash(x, y, 7) * 0.5) * cell, cell * 0.07, 0, Math.PI * 2);
+        ctx.arc(px, py, cell * 0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath();
+        ctx.arc(px - cell * 0.02, py - cell * 0.02, cell * 0.028, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (!seen && cellHash(x, y, 5) > 0.78) {
+        // Fireflies drifting over the unexplored hedge.
+        const tw = 0.45 + 0.4 * Math.sin(world.now * 2.2 + x * 1.7 + y * 2.3);
+        ctx.fillStyle = `rgba(255,233,168,${tw.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1.3, cell * 0.045), 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
   // Your own trail, so a wrong turn is visible as a wrong turn.
-  ctx.fillStyle = 'rgba(183,121,31,0.55)';
   for (const key of g.trail) {
     const [x, y] = key.split(',').map(Number);
+    const tx = geo.x + (x + 0.5) * cell;
+    const ty = geo.y + (y + 0.5) * cell;
+    ctx.fillStyle = 'rgba(255,190,80,0.28)';
     ctx.beginPath();
-    ctx.arc(geo.x + (x + 0.5) * cell, geo.y + (y + 0.5) * cell, cell * 0.09, 0, Math.PI * 2);
+    ctx.arc(tx, ty, cell * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(183,121,31,0.85)';
+    ctx.beginPath();
+    ctx.arc(tx, ty, cell * 0.1, 0, Math.PI * 2);
     ctx.fill();
   }
   drawThorns(ctx, world, geo);
@@ -172,10 +194,10 @@ function drawMaze(ctx, world) {
   const kp = keeperPosition(g);
   const lx = geo.x + (kp.x + 0.5) * cell;
   const ly = geo.y + (kp.y + 0.5) * cell;
-  const light = ctx.createRadialGradient(lx, ly, cell * 0.4, lx, ly, cell * 4.4);
-  light.addColorStop(0, 'rgba(255,214,120,0.30)');
-  light.addColorStop(0.55, 'rgba(255,190,90,0.10)');
-  light.addColorStop(1, 'rgba(4,8,18,0.30)');
+  const light = ctx.createRadialGradient(lx, ly, cell * 0.4, lx, ly, cell * 5.2);
+  light.addColorStop(0, 'rgba(255,214,120,0.2)');
+  light.addColorStop(0.55, 'rgba(255,190,90,0.08)');
+  light.addColorStop(1, 'rgba(4,8,18,0.10)');
   ctx.fillStyle = light;
   ctx.fillRect(geo.x, geo.y, geo.w, geo.h);
   ctx.restore();
@@ -206,21 +228,27 @@ function drawHedges(ctx, world, geo) {
       ctx.stroke();
     }
   };
-  pass(cell * 0.42, P.hedgeDark, '#101f33');
-  pass(cell * 0.32, P.hedgeMid, P.hedgeFar);
-  pass(cell * 0.18, P.hedgeLit, P.hedgeFarEdge);
-  // Leaf speckle along the lit hedges.
+  // Far hedges are moonlit teal, clearly darker than lit hedge but never
+  // invisible: the whole maze reads even before you explore it.
+  pass(cell * 0.44, P.hedgeDark, '#16283f');
+  pass(cell * 0.34, '#256b45', '#1f3d5c');
+  pass(cell * 0.2, '#37a05f', '#2c587e');
+  pass(cell * 0.09, '#57c47e', '#3d74a3');
+  // Leaf speckle along the hedges — lush flowers where lit, pale moonlit
+  // leaves where not.
   for (const s of segments) {
-    if (!s.seen) continue;
     for (let i = 0; i < 3; i++) {
+      if (!s.seen && i > 0) continue;
       const t = 0.18 + cellHash(s.seed, i, 11) * 0.64;
       const off = (cellHash(s.seed, i, 12) - 0.5) * cell * 0.22;
       const horiz = s.y1 === s.y2;
       const px = geo.x + (s.x1 + (s.x2 - s.x1) * t) * cell + (horiz ? 0 : off);
       const py = geo.y + (s.y1 + (s.y2 - s.y1) * t) * cell + (horiz ? off : 0);
-      ctx.fillStyle = cellHash(s.seed, i, 13) > 0.82 ? '#e88ca0' : '#57b877';
+      const bloom = cellHash(s.seed, i, 13);
+      ctx.fillStyle = !s.seen ? '#7fb2d9'
+        : bloom > 0.86 ? '#ffb3c6' : bloom > 0.74 ? '#ffe9a8' : '#6fd68f';
       ctx.beginPath();
-      ctx.arc(px, py, Math.max(1.4, cell * 0.055), 0, Math.PI * 2);
+      ctx.arc(px, py, Math.max(1.5, cell * (s.seen ? 0.07 : 0.05)), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -232,14 +260,26 @@ function drawGate(ctx, world, geo) {
   const cx = geo.x + (g.gate.x + 0.5) * cell;
   const cy = geo.y + (g.gate.y + 0.5) * cell;
   const pulse = 0.75 + 0.25 * Math.sin(world.now * 3);
-  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * (g.gateOpen ? 2.4 : 1.5));
-  glow.addColorStop(0, g.gateOpen ? 'rgba(255,215,106,0.85)' : 'rgba(255,215,106,0.38)');
+  // A moonbeam beacon so the way out is findable from anywhere in the maze.
+  const beam = ctx.createLinearGradient(cx, geo.y, cx, cy);
+  beam.addColorStop(0, 'rgba(255,233,168,0)');
+  beam.addColorStop(1, g.gateOpen ? 'rgba(255,215,106,0.5)' : 'rgba(255,215,106,0.28)');
+  ctx.fillStyle = beam;
+  ctx.fillRect(cx - cell * 0.3, geo.y, cell * 0.6, Math.max(0, cy - geo.y));
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * (g.gateOpen ? 2.8 : 2.1));
+  glow.addColorStop(0, g.gateOpen ? 'rgba(255,215,106,0.9)' : 'rgba(255,215,106,0.62)');
   glow.addColorStop(1, 'rgba(255,215,106,0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(cx - cell * 2.4, cy - cell * 2.4, cell * 4.8, cell * 4.8);
+  ctx.fillRect(cx - cell * 2.8, cy - cell * 2.8, cell * 5.6, cell * 5.6);
+  // Pulsing ring marking the goal cell.
+  ctx.strokeStyle = `rgba(255,215,106,${(0.55 + 0.35 * pulse).toFixed(2)})`;
+  ctx.lineWidth = Math.max(2.5, cell * 0.08);
+  ctx.beginPath();
+  ctx.arc(cx, cy, cell * (0.52 + 0.07 * Math.sin(world.now * 3)), 0, Math.PI * 2);
+  ctx.stroke();
   // The arch itself: two posts, a lintel, and the moon carved over it.
-  ctx.strokeStyle = g.gateOpen ? P.gateGlow : '#c9a24d';
-  ctx.lineWidth = Math.max(3, cell * 0.13);
+  ctx.strokeStyle = g.gateOpen ? '#ffe9a8' : '#f2c14e';
+  ctx.lineWidth = Math.max(4, cell * 0.17);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(cx - cell * 0.34, cy + cell * 0.42);
@@ -262,10 +302,24 @@ function drawGate(ctx, world, geo) {
     ctx.arc(cx, cy + cell * 0.08, cell * 0.1, Math.PI, 0);
     ctx.stroke();
   }
-  text(ctx, g.gateOpen ? 'EXIT OPEN' : 'MOON GATE',
-    Math.min(cx, geo.x + geo.w - cell * 1.1), cy + cell * 0.72,
-    `800 ${Math.max(10, cell * 0.34)}px "Segoe UI", sans-serif`,
-    g.gateOpen ? '#7a5410' : '#5d4a1e', 'center');
+  // Label pill, clamped inside the maze so it never clips at the edge,
+  // stating the goal and exactly what unlocks it.
+  const label = g.gateOpen ? '★ EXIT OPEN ★'
+    : `★ MOON GATE · ${g.keysHeld}/${g.level.keys} keys`;
+  const labelFont = `800 ${Math.max(11, cell * 0.38)}px "Segoe UI", sans-serif`;
+  ctx.font = labelFont;
+  const labelW = ctx.measureText(label).width + 20;
+  const labelX = Math.max(geo.x + labelW / 2 + 4,
+    Math.min(cx, geo.x + geo.w - labelW / 2 - 4));
+  const labelY = Math.min(cy + cell * 0.85, geo.y + geo.h - 14);
+  roundRect(ctx, labelX - labelW / 2, labelY - 12, labelW, 24, 12);
+  ctx.fillStyle = g.gateOpen ? 'rgba(20,80,45,0.94)' : 'rgba(58,42,8,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = P.gateGlow;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  text(ctx, label, labelX, labelY + 1, labelFont,
+    g.gateOpen ? '#b8ffd2' : '#ffe9a8', 'center');
 }
 
 function drawPickups(ctx, world, geo) {
@@ -275,12 +329,31 @@ function drawPickups(ctx, world, geo) {
     if (key.taken) continue;
     const cx = geo.x + (key.x + 0.5) * cell;
     const cy = geo.y + (key.y + 0.5) * cell + Math.sin(world.now * 2.4 + key.x) * cell * 0.05;
-    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cell * 0.75);
-    glow.addColorStop(0, 'rgba(242,193,78,0.55)');
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cell * 1.05);
+    glow.addColorStop(0, 'rgba(242,193,78,0.75)');
     glow.addColorStop(1, 'rgba(242,193,78,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(cx - cell * 0.75, cy - cell * 0.75, cell * 1.5, cell * 1.5);
-    drawKeyIcon(ctx, cx, cy, cell * 0.62, -0.6);
+    ctx.fillRect(cx - cell * 1.05, cy - cell * 1.05, cell * 2.1, cell * 2.1);
+    // Dark disc + gold ring so the key pops on lit and dark ground alike.
+    ctx.fillStyle = 'rgba(58,42,8,0.88)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd76a';
+    ctx.lineWidth = Math.max(2.5, cell * 0.07);
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * (0.4 + 0.04 * Math.sin(world.now * 3.4 + key.x)), 0, Math.PI * 2);
+    ctx.stroke();
+    drawKeyIcon(ctx, cx, cy, cell * 0.92, -0.35);
+    // Sparkles orbiting the key.
+    ctx.fillStyle = '#fff3c4';
+    for (let i = 0; i < 3; i++) {
+      const a = world.now * 2.6 + i * 2.1 + key.x;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * cell * 0.58, cy + Math.sin(a) * cell * 0.58,
+        Math.max(1.6, cell * 0.05), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   for (const jar of g.jars) {
     if (jar.taken) continue;
@@ -398,8 +471,18 @@ function drawKeeper(ctx, world, geo) {
   const bob = g.keeper.to ? Math.abs(Math.sin(g.keeper.walkPhase)) * cell * 0.06 : 0;
   const blink = world.now < g.keeper.invulnerableUntil
     && Math.floor(world.now * 9) % 2 === 0;
+  // Pulsing locator ring: the player must be findable at a glance.
+  ctx.strokeStyle = `rgba(255,233,168,${(0.65 + 0.3 * Math.sin(world.now * 4)).toFixed(2)})`;
+  ctx.lineWidth = Math.max(2.5, cell * 0.07);
+  ctx.beginPath();
+  ctx.arc(cx, cy, cell * (0.56 + 0.05 * Math.sin(world.now * 4)), 0, Math.PI * 2);
+  ctx.stroke();
   ctx.save();
   if (blink) ctx.globalAlpha = 0.45;
+  // Draw the keeper a third larger than a cell so the hero reads clearly.
+  ctx.translate(cx, cy);
+  ctx.scale(1.32, 1.32);
+  ctx.translate(-cx, -cy);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
   ctx.ellipse(cx, cy + cell * 0.36, cell * 0.3, cell * 0.11, 0, 0, Math.PI * 2);
@@ -412,6 +495,16 @@ function drawKeeper(ctx, world, geo) {
   ctx.quadraticCurveTo(cx + cell * 0.34, cy - cell * 0.12 - bob, cx + cell * 0.3, cy + cell * 0.38 - bob);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = '#6e1f12';
+  ctx.lineWidth = Math.max(2, cell * 0.055);
+  ctx.stroke();
+  // Cream scarf so the red cloak separates from the warm path.
+  ctx.strokeStyle = '#fff3c4';
+  ctx.lineWidth = Math.max(2.5, cell * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(cx - cell * 0.2, cy - cell * 0.08 - bob);
+  ctx.quadraticCurveTo(cx, cy + cell * 0.04 - bob, cx + cell * 0.2, cy - cell * 0.08 - bob);
+  ctx.stroke();
   ctx.fillStyle = '#f2c99b';
   ctx.beginPath();
   ctx.arc(cx, cy - cell * 0.24 - bob, cell * 0.19, 0, Math.PI * 2);
@@ -451,8 +544,19 @@ function drawKeeper(ctx, world, geo) {
   ctx.arc(lx, ly, cell * 0.075, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  text(ctx, 'YOU', cx, cy - cell * 0.78, `800 ${Math.max(9, cell * 0.3)}px "Segoe UI", sans-serif`,
-    '#fff7dd', 'center');
+  // YOU pill with a pointer, clamped so it never clips at the maze edge.
+  const youFont = `800 ${Math.max(11, cell * 0.36)}px "Segoe UI", sans-serif`;
+  ctx.font = youFont;
+  const youW = ctx.measureText('▼ YOU').width + 18;
+  const youX = Math.max(geo.x + youW / 2 + 4, Math.min(cx, geo.x + geo.w - youW / 2 - 4));
+  const youY = Math.max(geo.y + 14, cy - cell * 1.05);
+  roundRect(ctx, youX - youW / 2, youY - 12, youW, 24, 12);
+  ctx.fillStyle = 'rgba(122,32,32,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffd76a';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  text(ctx, '▼ YOU', youX, youY + 1, youFont, '#fff7dd', 'center');
 }
 
 function drawWisps(ctx, world, geo) {
@@ -462,32 +566,49 @@ function drawWisps(ctx, world, geo) {
     const wp = wispPosition(wisp);
     const cx = geo.x + (wp.x + 0.5) * cell;
     const cy = geo.y + (wp.y + 0.5) * cell + Math.sin(world.now * 3 + wisp.phase) * cell * 0.06;
-    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cell * 0.95);
-    glow.addColorStop(0, 'rgba(179,136,255,0.65)');
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cell * 1.25);
+    glow.addColorStop(0, 'rgba(179,136,255,0.8)');
     glow.addColorStop(1, 'rgba(179,136,255,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(cx - cell, cy - cell, cell * 2, cell * 2);
+    ctx.fillRect(cx - cell * 1.25, cy - cell * 1.25, cell * 2.5, cell * 2.5);
+    ctx.strokeStyle = 'rgba(200,170,255,0.8)';
+    ctx.lineWidth = Math.max(2, cell * 0.055);
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = P.wisp;
     ctx.beginPath();
-    ctx.arc(cx, cy - cell * 0.08, cell * 0.27, Math.PI, 0);
+    ctx.arc(cx, cy - cell * 0.1, cell * 0.36, Math.PI, 0);
     for (let i = 0; i <= 4; i++) {
-      const fx = cx + cell * 0.27 - (i / 4) * cell * 0.54;
-      const fy = cy + cell * 0.3 + Math.sin(world.now * 7 + wisp.phase + i * 1.7) * cell * 0.06;
+      const fx = cx + cell * 0.36 - (i / 4) * cell * 0.72;
+      const fy = cy + cell * 0.4 + Math.sin(world.now * 7 + wisp.phase + i * 1.7) * cell * 0.07;
       ctx.lineTo(fx, fy);
     }
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = P.wispCore;
+    // Big white eyes, angry brows, open mouth: danger reads instantly.
     for (const side of [-1, 1]) {
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx + side * cell * 0.1, cy - cell * 0.1, cell * 0.055, 0, Math.PI * 2);
+      ctx.arc(cx + side * cell * 0.14, cy - cell * 0.13, cell * 0.09, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#2a1650';
+      ctx.beginPath();
+      ctx.arc(cx + side * cell * 0.14, cy - cell * 0.12, cell * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2a1650';
+      ctx.lineWidth = Math.max(2, cell * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(cx + side * cell * 0.24, cy - cell * 0.3);
+      ctx.lineTo(cx + side * cell * 0.05, cy - cell * 0.23);
+      ctx.stroke();
     }
-    ctx.strokeStyle = '#3d2470';
-    ctx.lineWidth = Math.max(1.6, cell * 0.045);
+    ctx.fillStyle = '#2a1650';
     ctx.beginPath();
-    ctx.arc(cx, cy + cell * 0.1, cell * 0.09, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
+    ctx.ellipse(cx, cy + cell * 0.12, cell * 0.09, cell * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    text(ctx, `WISP +${RULES.caughtPenalty}s`, cx, cy - cell * 0.68,
+      `800 ${Math.max(9, cell * 0.3)}px "Segoe UI", sans-serif`, '#e3d4ff', 'center');
   }
 }
 
@@ -541,8 +662,9 @@ function drawMinimap(ctx, world, x, y, w) {
   ctx.stroke();
   for (let cy = 0; cy < g.maze.rows; cy++) {
     for (let cx = 0; cx < g.maze.cols; cx++) {
-      if (!g.explored.has(keyOf(cx, cy))) continue;
-      ctx.fillStyle = P.mapPath;
+      // Unexplored cells are faint blue, explored warm parchment: the map
+      // visibly fills in, and its full extent is always legible.
+      ctx.fillStyle = g.explored.has(keyOf(cx, cy)) ? P.mapPath : '#2c4066';
       ctx.fillRect(ox + cx * cell, y + cy * cell, cell + 0.5, cell + 0.5);
     }
   }
@@ -590,11 +712,18 @@ function drawMinimap(ctx, world, x, y, w) {
   ctx.closePath();
   ctx.fill();
   const kp = keeperPosition(g);
-  ctx.fillStyle = P.cloak;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
+  const mx = ox + (kp.x + 0.5) * cell;
+  const my = y + (kp.y + 0.5) * cell;
+  ctx.strokeStyle = `rgba(255,120,120,${(0.6 + 0.4 * Math.sin(world.now * 4)).toFixed(2)})`;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(ox + (kp.x + 0.5) * cell, y + (kp.y + 0.5) * cell, Math.max(4.5, cell * 0.34), 0, Math.PI * 2);
+  ctx.arc(mx, my, Math.max(8, cell * 0.62), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#e5484d';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(mx, my, Math.max(5.5, cell * 0.42), 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   return y + mh + 6;
@@ -728,14 +857,24 @@ function drawToast(ctx, world) {
 
 // ---- overlays ----
 
-function overlayShade(ctx) {
-  ctx.fillStyle = 'rgba(4,8,16,0.62)';
+function overlayShade(ctx, alpha = 0.62) {
+  ctx.fillStyle = `rgba(4,8,16,${alpha})`;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
 }
 
 function drawTitle(ctx, world) {
-  overlayShade(ctx);
+  // Lighter shade + a framed card: the living maze stays visible behind
+  // the title instead of sinking into near-black.
+  overlayShade(ctx, 0.42);
+  roundRect(ctx, 70, 116, 740, 556, 22);
+  ctx.fillStyle = 'rgba(9,17,32,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = P.brassDark;
+  ctx.lineWidth = 2;
+  ctx.stroke();
   const cx = 440;
+  text(ctx, '★  A  T I M E D  ·  C O U N T E D  ·  M A P P E D  M A Z E  ★',
+    cx, 133, FONT.small, P.brass, 'center');
   text(ctx, 'LANTERN OF THE', cx, 168, FONT.title, P.moon, 'center');
   text(ctx, 'HOLLOW HEDGE', cx, 218, '700 58px Georgia, "Times New Roman", serif', P.ink, 'center');
   text(ctx, 'Five night gardens. Brass keys in the dead ends. Wisps in the dark.',
@@ -743,20 +882,23 @@ function drawTitle(ctx, world) {
   text(ctx, 'Reach the Moon Gate — timed, counted, and mapped as you go.',
     cx, 288, FONT.body, P.dim, 'center');
   const cards = [
-    ['EXPLORE', 'Your lantern fills the map'],
-    ['UNLOCK', 'Keys hide in far dead ends'],
-    ['ESCAPE', 'Wisps cost you 8 seconds'],
+    ['✦  EXPLORE', 'Your lantern fills the map'],
+    ['◆  UNLOCK', 'Keys hide in far dead ends'],
+    ['★  ESCAPE', 'Reach the Moon Gate — wisps +8s'],
   ];
   cards.forEach(([head, body], i) => {
     const x = cx - 330 + i * 228;
     roundRect(ctx, x, 322, 212, 86, 14);
-    ctx.fillStyle = 'rgba(13,22,38,0.94)';
+    ctx.fillStyle = 'rgba(16,30,54,0.96)';
     ctx.fill();
-    ctx.strokeStyle = P.panelEdge;
+    ctx.strokeStyle = P.brassDark;
     ctx.lineWidth = 1.8;
     ctx.stroke();
     text(ctx, head, x + 106, 350, FONT.body, P.brass, 'center');
-    text(ctx, body, x + 106, 380, FONT.small, P.dim, 'center');
+    ctx.font = FONT.small;
+    const bodyFont = ctx.measureText(body).width > 196
+      ? '600 12px "Segoe UI", sans-serif' : FONT.small;
+    text(ctx, body, x + 106, 380, bodyFont, P.ink, 'center');
   });
   drawButton(ctx, world, 'start', cx - 150, 440, 300, 58, 'Enter Garden 1  ↵');
   text(ctx, 'or pick a garden:', cx, 528, FONT.small, P.faint, 'center');
@@ -782,8 +924,15 @@ function drawClear(ctx, world) {
   const g = world.garden;
   const result = g.lastResult;
   if (!result) return;
-  overlayShade(ctx);
+  overlayShade(ctx, 0.48);
   const cx = 440;
+  // Framed results card so every stat reads cleanly over the maze.
+  roundRect(ctx, 120, 122, 640, 512, 22);
+  ctx.fillStyle = 'rgba(9,17,32,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = P.brassDark;
+  ctx.lineWidth = 2;
+  ctx.stroke();
   const won = world.screen === 'win';
   text(ctx, won ? 'THE MOON IS DOWN — YOU WIN' : `${result.level.name.toUpperCase()} CLEARED`,
     cx, 176, FONT.title, P.moon, 'center');
@@ -811,6 +960,11 @@ function drawClear(ctx, world) {
   ];
   rows.forEach(([label, value], i) => {
     const y = 306 + i * 36;
+    if (i % 2 === 0) {
+      roundRect(ctx, cx - 210, y - 16, 420, 32, 8);
+      ctx.fillStyle = 'rgba(255,233,168,0.07)';
+      ctx.fill();
+    }
     text(ctx, label, cx - 190, y, FONT.body, P.dim);
     text(ctx, value, cx + 190, y, FONT.body, P.ink, 'right');
   });
